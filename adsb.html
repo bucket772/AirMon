@@ -1,0 +1,360 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AirMon · Aircraft</title><style>
+*{box-sizing:border-box}body{background:#232825;color:#d0d9cf;font:15px system-ui;max-width:1100px;margin:20px auto;padding:0 12px}h1{color:#ffc16b;font-size:24px;margin:0}h2{font-size:18px}a{color:#a5cbe6}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}button,input{font:inherit;background:#202820;color:#eee;border:1px solid #667367;border-radius:5px;padding:10px}button{cursor:pointer}button:disabled{opacity:.5}article{background:#151c18;border:1px solid #45524a;border-radius:6px;padding:14px;margin:12px 0}small,.muted{color:#a9b6aa}.state{font-weight:700;letter-spacing:.05em}.online{color:#91d8a2}.checking,.stale{color:#ffcc66}.unavailable,.error{color:#ff8888}.disabled{color:#a9b6aa}.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:12px}.summary strong{font:bold 30px monospace;color:#ffc16b;display:block;font-variant-numeric:tabular-nums}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;white-space:nowrap}td,th{text-align:left;padding:10px 7px;border-bottom:1px solid #39453b}th{font-size:12px;color:#b7c5ba}td:first-child{font-weight:bold;color:#ffc16b}label{display:block;margin:12px 0 4px}input[type=url],input[type=password],input[type=search]{width:100%;max-width:600px}#settings[hidden],#traffic[hidden]{display:none}#notice{overflow-wrap:anywhere}#status{margin:8px 0}nav{margin:12px 0} @media(max-width:540px){td,th{padding:9px 6px}body{margin:12px auto}h1{font-size:21px}}
+ 
+.mapbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}.mapbar button{min-width:44px}.mapbar button[aria-pressed=true]{background:#3c4836;color:#ffc16b;border-color:#ffc16b}.mapframe{position:relative;overflow:hidden;border:1px solid #56645b;border-radius:6px;background:#111c1b;height:clamp(330px,62vh,690px)}#mapCanvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}#mapCanvas:active{cursor:grabbing}.attrib{position:absolute;right:3px;bottom:3px;background:#151c18df;padding:3px 6px;font-size:11px;max-width:95%}.mapzoom{position:absolute;right:10px;top:10px;display:grid;gap:6px}.mapzoom button{font:bold 20px system-ui;background:#151c18e8;padding:5px;width:40px;height:40px}.maplegend{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0;font-size:12px}.maplegend span{white-space:nowrap}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}.selectdetail{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin:10px 0}.selectdetail strong{display:block;color:#ffc16b;font:700 18px monospace}.selectedrow{background:#364437}#rows button{padding:3px 5px;border-color:transparent;color:#ffc16b;background:transparent;text-align:left}#mapPanel[hidden],#tablePanel[hidden],#selected[hidden]{display:none}.maptools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.maptools label{margin:0}.maptools select{background:#202820;color:#eee;border:1px solid #667367;border-radius:5px;padding:7px;font:inherit}.maptools input{accent-color:#ffc16b}.maphint{margin:8px 0;font-size:12px}.mapbar h2{margin:0 auto 0 0}.selecthead{display:flex;justify-content:space-between;gap:8px;align-items:center}.selecthead h3{margin:0;color:#ffc16b}.selecthead button{padding:5px 8px}.summary strong{font-size:clamp(22px,4vw,30px)}@media(max-width:560px){.mapframe{height:clamp(320px,55vh,500px)}.maptools{font-size:13px}.mapbar{gap:5px}.maplegend{gap:8px}article{padding:10px}.selectdetail{grid-template-columns:repeat(2,1fr)}}
+/* Scope native gesture suppression to map controls, not the whole page. */
+.mapzoom,.mapzoom button,.mapbar button,.maptools button,.maptools select,.maptools label{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#mapCanvas{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.sourcefields{border:1px solid #45524a;border-radius:5px;padding:12px;margin:10px 0}.sourcefields[hidden],#lolFields[hidden],#exchangeFields[hidden]{display:none}select{font:inherit;color:#eee;background:#202820;border:1px solid #667367;border-radius:5px;padding:9px;max-width:100%}.coordfields{display:flex;flex-wrap:wrap;gap:12px}.coordfields input{width:140px;max-width:100%}.sourcecredit{font-size:12px;color:#a9b6aa}.budget{color:#ffc16b;font-variant-numeric:tabular-nums}.sourcefields input[type=password]{max-width:100%}.locationrow{display:flex;align-items:end;flex-wrap:wrap;gap:8px}.locationrow input{width:150px}.locationrow input#country{width:80px}.locationrow button{min-height:44px}.locationrow label{margin-top:4px}.location-title{font-weight:700;color:#ffc16b}details summary{cursor:pointer;padding:8px 0;color:#b7c5ba}#locationChoices{max-width:100%;margin-top:8px}</style></head><body><header><h1>AIRMON · ADS-B <small>v0.5.0 RC5</small></h1><span class="state checking" id="state" role="status">CHECKING</span></header><style>.mainnav,.setupnav{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0;align-items:center}.mainnav a,.setupnav a{display:inline-block;color:#a5cbe6;background:#202820;text-decoration:none;border:1px solid #45524a;border-radius:5px;padding:8px 10px;font-size:14px}.mainnav a[aria-current],.setupnav a[aria-current]{color:#ffc16b;border-color:#ffc16b;background:#3b3326}.setupnav{padding-bottom:8px;border-bottom:1px solid #45524a}.setupnav a{font-size:13px}.mainnav a:focus-visible,.setupnav a:focus-visible{outline:2px solid #fff}</style><nav class="mainnav" aria-label="Main navigation"><a data-port="8091" href="/" id="deck">Flight Deck</a><a data-port="8094" href="/" aria-current="page">ADS-B</a><a data-port="8095" href="/" id="acarsLink">ACARS</a><a data-port="8091" href="/statistics">Statistics</a><a data-port="8091" href="/setup" id="setup">Setup</a><a data-port="8092" href="/">Engineering</a></nav><nav class="setupnav" aria-label="ADS-B views"><a id="mapNav" href="/">ADS-B map</a><a id="listNav" href="/?view=list">Aircraft list</a><a id="settingsNav" href="/settings">ADS-B settings</a></nav><script>for(const a of document.querySelectorAll('a[data-port]')){const u=new URL(location.href);u.port=a.dataset.port;u.pathname=a.getAttribute('href');u.search='';u.hash='';a.href=u.href}</script>
+<article><div class="summary"><div><small>TRACKED</small><strong id="tracked">—</strong></div><div><small>WITH POSITION</small><strong id="positioned">—</strong></div><div><small>FEED AGE</small><strong id="age">—</strong></div></div><p id="notice" role="status" class="muted"></p><p id="budgetLine" class="budget" hidden></p><p id="sourceCredit" class="sourcecredit" hidden>Network data: <a href="https://www.adsb.lol/" target="_blank" rel="noopener">adsb.lol</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>. Snapshot positions, not continuous local reception.</p><p id="exchangeCredit" class="sourcecredit" hidden>Network data: <a href="https://www.adsbexchange.com/" target="_blank" rel="noopener">ADS-B Exchange</a> via RapidAPI. Snapshot positions, not continuous local reception.</p></article>
+<section id="settings" hidden><article><h2>ADS-B source</h2><form id="form"><label><input type="checkbox" id="enabled"> Enable ADS-B monitoring</label><label for="provider">Data source</label><select id="provider"><option value="local">LAN or same-host receiver — readsb / tar1090</option><option value="adsblol">Network — adsb.lol</option><option value="adsbx">Network — ADS-B Exchange (paid RapidAPI)</option></select>
+<div id="localFields" class="sourcefields"><label for="feedHost">Feeder IP address (optional port)</label><input id="feedHost" placeholder="192.168.1.100" autocomplete="off"><p class="muted">Use the IP of your ADS-B computer. Use 127.0.0.1 only if its receiver runs on this same host.</p><button type="button" id="findFeed">Find receiver JSON</button><details id="manualFeed"><summary>Manual aircraft JSON URL</summary><label for="url">Aircraft JSON URL</label><input id="url" type="url" placeholder="http://192.168.1.20/tar1090/data/aircraft.json"><button type="button" id="testFeed">Test this URL</button></details><p id="feedResult" role="status"></p><p class="muted">Existing LAN receiver, refreshed every 2 seconds. Enter the control token below before testing. No settings are saved by a test.</p></div>
+<label for="token">AirMon control token</label><input id="token" type="password" autocomplete="off" required><div class="sourcefields" id="locationFields"><div class="location-title">Monitoring location</div><p class="muted">Find your area by ZIP/postal code, or enter precise coordinates below. Optional for a local feed.</p>
+<div class="locationrow"><div><label for="postal">ZIP / postal code</label><input id="postal" type="text" autocomplete="postal-code" maxlength="15" placeholder="08094"></div><div><label for="country">Country</label><input id="country" type="text" value="US" maxlength="2" autocomplete="country" aria-label="Two-letter country code"></div><button id="lookup" type="button" disabled>Find location</button></div>
+<p class="muted">Find location sends only your country and postal code to <a href="https://zippopotam.us/" target="_blank" rel="noopener">Zippopotam.us</a>. Enter the control token above first. No lookup happens automatically.</p>
+<p id="locationResult" role="status"></p><select id="locationChoices" hidden aria-label="Choose matching place"></select>
+<details id="coordinates"><summary>Manual coordinates</summary><div class="coordfields"><div><label for="lat">Latitude</label><input id="lat" type="number" step="any" min="-90" max="90" placeholder="39.87"></div><div><label for="lon">Longitude</label><input id="lon" type="number" step="any" min="-180" max="180" placeholder="-75.24"></div></div></details><p id="locationCurrent" class="muted"></p></div>
+<div id="networkFields" class="sourcefields" hidden><div class="coordfields"><div><label for="radius">Radius (NM)</label><input id="radius" type="number" min="1" max="250" step="1" value="100"></div></div>
+<div id="lolFields"><label for="tier">API access tier</label><select id="tier"><option value="anonymous">Public / anonymous · every 3 min</option><option value="adhoc">Ad hoc key · every 90 sec</option><option value="feeder">Feeder key · every 15 sec</option></select>
+<p class="muted">Choose only a tier you are entitled to use. One shared server-side poll, regardless of number of browsers. Coordinates are sent to the provider. Network positions can be minutes old on the public tier.</p>
+<label for="apiKey">Provider API key (optional on public tier)</label><input id="apiKey" type="password" autocomplete="off" placeholder="Leave blank to keep saved key"><p id="keyStatus" class="muted"></p><label><input id="clearKey" type="checkbox"> Remove stored provider key</label><p><a href="https://www.adsb.lol/docs/open-data/api" target="_blank" rel="noopener">Provider limits / API keys</a></p></div>
+<div id="exchangeFields" hidden><p class="muted">Requires a separate ADS-B Exchange API subscription through RapidAPI. Normal website or feeder membership is not an API key.</p>
+<label for="exchangeKey">ADS-B Exchange RapidAPI key</label><input id="exchangeKey" type="password" autocomplete="off" placeholder="Leave blank to keep saved key"><p id="exchangeKeyStatus" class="muted"></p>
+<label><input id="clearExchangeKey" type="checkbox"> Remove stored ADS-B Exchange key</label>
+<label for="exchangeLimit">Maximum requests per UTC day (AirMon only)</label><input type="number" id="exchangeLimit" min="1" max="288" step="1" value="120"><p id="exchangeRate" class="muted"></p>
+<label><input id="exchangeConsent" type="checkbox"> I authorize paid API requests using my subscribed RapidAPI account.</label>
+<p class="muted">Other clients may use the same quota. AirMon cannot guarantee your bill or enforce the provider's account-wide usage. Check plan limits and disable overages where available.</p>
+<label><input id="resumeExchange" type="checkbox"> Resume after a provider billing, key or quota error (only after checking your account).</label>
+<p><a href="https://www.adsbexchange.com/community/developer-hub/" target="_blank" rel="noopener">ADS-B Exchange developer access</a> · <a href="https://rapidapi.com/adsbx/api/adsbexchange-com1" target="_blank" rel="noopener">RapidAPI subscription</a></p></div></div>
+<p class="muted">Changes never restart COM receivers.</p><p><button id="save" type="submit" disabled>Save ADS-B settings</button></p><p id="result" role="status"></p></form></article></section>
+<section id="traffic"><article>
+<div class="mapbar"><h2>Aircraft traffic</h2><button id="mapTab" aria-pressed="true">Map</button><button id="listTab" aria-pressed="false">List</button></div>
+<div id="mapPanel"><div class="maptools"><button id="fit">Fit traffic</button><label>Rings <select id="rings"><option value="0">Off</option><option value="25" selected>25 NM</option><option value="50">50 NM</option><option value="100">100 NM</option></select></label><button id="ringCenter">Set ring center</button><label><input type="checkbox" id="baseTiles" checked> Street map</label><label><input type="checkbox" id="regional"> PHL area airports</label></div>
+<div class="maphint muted" id="mapHint">Waiting for aircraft positions.</div>
+<div class="mapframe"><canvas id="mapCanvas" aria-label="Aircraft map. Use zoom buttons or drag to pan. Aircraft also available in the List view."></canvas><div class="mapzoom"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button></div><div class="attrib" id="attribution"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Map issue</a></div></div>
+<div class="maplegend"><span><i class="dot" style="background:#e0c993"></i>Ground / unknown</span><span><i class="dot" style="background:#f5b64a"></i>0–5k ft</span><span><i class="dot" style="background:#7bd493"></i>5–15k</span><span><i class="dot" style="background:#61c6ee"></i>15–30k</span><span><i class="dot" style="background:#b8a0ff"></i>30k+</span></div><p class="muted maphint">Drag to pan · pinch to zoom · tap aircraft for details · old positions are dimmed or hidden. Rings start at your configured monitoring location, if set. Local aircraft range still comes from the feeder.</p></div>
+<section id="selected" hidden><div class="selecthead"><h3 id="selectedTitle"></h3><button id="clearSelection" aria-label="Clear aircraft selection">×</button></div><div class="selectdetail" id="selectedFields"></div><p id="selectedStatus" class="muted"></p></section>
+<div id="tablePanel" hidden><header><small id="count"></small></header><label for="search">Filter aircraft</label><input id="search" type="search" placeholder="Callsign or ICAO hex"><div class="tablewrap"><table><thead><tr><th>Flight / ICAO</th><th>Alt (ft)</th><th>Speed (kt)</th><th>Track (°)</th><th>Range (NM)*</th><th>Seen (s)</th></tr></thead><tbody id="rows"></tbody></table></div><p class="muted">*Range is relative to the feeder or configured network query center. Blank fields are unavailable. Track is reported or calculated ground track.</p></div>
+<p><a id="fullMap" target="_blank" rel="noopener" hidden>Open full receiver map ↗</a></p></article></section>
+<script>
+const $=id=>document.getElementById(id),settings=location.pathname==='/settings';
+$('acarsLink').href='http://'+location.hostname+':8095/';$('deck').href='http://'+location.hostname+':8091/';
+$('setup').href='http://'+location.hostname+':8091/setup';
+$('settings').hidden=!settings;$('traffic').hidden=settings;
+let data=null,initialized=false,selected=null,view=new URLSearchParams(location.search).get('view')==='list'?'list':'map',sourceIdentity=null,postalMatch=null,postalResults=[],looking=false,saving=false;
+const fmt=(v,d=0)=>typeof v==='number'&&Number.isFinite(v)?v.toFixed(d):'—';
+const valid=n=>typeof n==='number'&&Number.isFinite(n);
+const network=()=>['adsblol','adsbx'].includes(data?.config?.provider);
+const providerName=()=>data?.config?.provider==='adsbx'?'ADS-B Exchange':'adsb.lol';
+const positionLimit=()=>network()?Math.max(60,(data.poll_interval||180)+60):60;
+const current=()=>data&&(data.status==='online'||data.status==='stale');
+const all=()=>current()&&Array.isArray(data.aircraft)?data.aircraft:[];
+const ageOf=a=>valid(a.seen_pos)?Math.max(0,a.seen_pos)+Math.max(0,data.age||0):null;
+const positioned=()=>all().filter(a=>valid(a.lat)&&valid(a.lon)&&Math.abs(a.lat)<=90&&Math.abs(a.lon)<=180&&(ageOf(a)===null||ageOf(a)<=positionLimit()));
+const labelOf=a=>a.flight||a.hex.toUpperCase();
+function choose(hex){selected=hex;renderSelection();drawSoon();if(view==='list')renderTable()}
+function renderSelection(){
+ let a=all().find(x=>x.hex===selected);
+ $('selected').hidden=!a;
+ if(!a)return;
+ $('selectedTitle').textContent=labelOf(a)+' · '+a.hex.toUpperCase();
+ let vals=[['ALTITUDE',a.alt_baro==='ground'?'GND':fmt(a.alt_baro??a.alt_geom)+' ft'],['SPEED',fmt(a.gs)+' kt'],['TRACK',fmt(a.track??a.calc_track)+'°'],[network()?'AREA RANGE':'FEEDER RANGE',fmt(a.r_dst,1)+' NM'],['POSITION AGE',ageOf(a)===null?'Unknown':fmt(ageOf(a),1)+' s'],['SIGNAL',network()?'Not local':fmt(a.rssi,1)+' dBFS']];
+ $('selectedFields').replaceChildren(...vals.map(([k,v])=>{let d=document.createElement('div'),l=document.createElement('small'),n=document.createElement('strong');l.textContent=k;n.textContent=v;d.append(l,n);return d}));
+ $('selectedStatus').textContent=data.status!=='online'?'Retained data · feed not current':ageOf(a)>positionLimit()?'Position too old to plot':!valid(a.lat)||!valid(a.lon)?'Position unavailable':network()?providerName()+' network snapshot':'Local receiver data';
+}
+function renderTable(){
+ if(view!=='list'||settings)return;
+ const q=$('search').value.trim().toUpperCase();
+ const rows=all().filter(a=>(a.flight+' '+a.hex).toUpperCase().includes(q)).sort((a,b)=>(a.r_dst??Infinity)-(b.r_dst??Infinity));
+ $('count').textContent=rows.length+' displayed';const frag=document.createDocumentFragment();
+ for(const a of rows){const row=document.createElement('tr');if(a.hex===selected)row.className='selectedrow';const vals=[a.flight?a.flight+' / '+a.hex.toUpperCase():a.hex.toUpperCase(),a.alt_baro==='ground'?'GND':fmt(a.alt_baro??a.alt_geom),fmt(a.gs),fmt(a.track??a.calc_track),fmt(a.r_dst,1),fmt(a.seen==null?null:a.seen+Math.max(0,data.age??0),1)];for(let i=0;i<vals.length;i++){let c=document.createElement('td');if(i===0){let b=document.createElement('button');b.textContent=vals[i];b.onclick=()=>choose(a.hex);c.append(b)}else c.textContent=vals[i];row.append(c)}frag.append(row)}
+ if(!rows.length){let row=document.createElement('tr'),c=document.createElement('td');c.colSpan=6;c.textContent=current()?'No matching aircraft':'No current aircraft data';row.append(c);frag.append(row)}$('rows').replaceChildren(frag);
+}
+function render(){
+ if(!data)return;
+ const d=data,active=d.status==='online',show=current();
+ $('state').className='state '+d.status;$('state').textContent=d.status.toUpperCase();
+ $('tracked').textContent=show?d.tracked:'—';$('positioned').textContent=show?d.positioned:'—';$('age').textContent=d.age===null?'—':fmt(d.age,1)+'s';
+ $('notice').className=d.error?'error':'muted';$('notice').textContent=d.status==='disabled'?'ADS-B monitoring disabled.':d.error||(!active?'Feed not current. Retained data may be out of date.':network()?'NETWORK SNAPSHOT · '+providerName()+' · refresh every '+d.poll_interval+' s':'Live · polling existing receiver');
+ $('sourceCredit').hidden=d.config.provider!=='adsblol';$('exchangeCredit').hidden=d.config.provider!=='adsbx';$('budgetLine').hidden=!network();
+ if(network()&&d.budget){const b=d.budget;let left=b.blocked?'PAUSED':b.next_at==null?'—':Math.max(0,Math.ceil(b.next_at-Date.now()/1000))+' s';$('budgetLine').textContent='Requests today (AirMon): '+(b.used??'—')+' / '+b.limit+' · next eligible: '+left}
+ if(network()&&d.status==='online'&&d.age>20)$('state').textContent='SNAPSHOT';
+ if(!initialized&&d.config){let c=d.config;$('enabled').checked=c.enabled;$('url').value=c.url;try{const u=new URL(c.url);$('feedHost').value=u.hostname==='127.0.0.1'&&!c.enabled?'':u.host;if(u.hostname==='127.0.0.1'&&!c.enabled)$('url').value=''}catch{}$('provider').value=c.provider||'local';$('lat').value=c.lat??'';$('lon').value=c.lon??'';$('postal').value=c.postal_code||'';$('country').value=c.country||'US';postalMatch=c.postal_code?{country:c.country,postal_code:c.postal_code,place:c.place||''}:null;showLocation();$('lookup').disabled=false;$('radius').value=c.radius||100;$('tier').value=c.tier||'anonymous';$('exchangeKeyStatus').textContent=c.has_exchange_key?'A RapidAPI key is stored.':'No RapidAPI key stored.';$('exchangeLimit').value=c.exchange_limit??120;$('exchangeConsent').checked=!!c.exchange_consent;$('keyStatus').textContent=c.has_key?'A provider key is stored.':'No provider key stored.';updateSettings();initialized=true;$('save').disabled=false}
+ if(sourceIdentity!==JSON.stringify([d.config.provider,d.config.url,d.config.lat,d.config.lon,d.config.radius])){
+ sourceIdentity=JSON.stringify([d.config.provider,d.config.url,d.config.lat,d.config.lon,d.config.radius]);fitted=false;selected=null;reference=valid(d.config.lat)&&valid(d.config.lon)?{lat:d.config.lat,lon:d.config.lon}:null;if(reference){center={...reference};zoom=7}
+ }
+ if(settings)return;
+ try{const u=new URL(d.config.url);if(!network()&&u.pathname.endsWith('/tar1090/data/aircraft.json')){$('fullMap').href=u.origin+u.pathname.replace(/data\/aircraft\.json$/,'');$('fullMap').hidden=false}else $('fullMap').hidden=true}catch(e){$('fullMap').hidden=true}
+ if(!fitted&&positioned().length&&view==='map')fitTraffic();
+ renderTable();renderSelection();drawSoon();
+}
+async function poll(){try{const r=await fetch('/api/adsb',{cache:'no-store',signal:AbortSignal.timeout(4500)});if(!r.ok)throw Error('ADS-B service unavailable');data=await r.json();render()}catch(e){$('state').className='state unavailable';$('state').textContent='UNAVAILABLE';$('notice').textContent=e.message;$('tracked').textContent=$('positioned').textContent=$('age').textContent='—';$('rows').replaceChildren();$('count').textContent='';data=null;renderSelection();drawSoon()}finally{setTimeout(poll,2000)}}
+$('search').oninput=renderTable;
+function showLocation(){
+ let lat=$('lat').value,lon=$('lon').value;
+ $('locationCurrent').textContent=lat!==''&&lon!==''?(postalMatch?(postalMatch.place||postalMatch.postal_code)+' · '+postalMatch.country+' · ':'')+Number(lat).toFixed(4)+', '+Number(lon).toFixed(4):'No location set.';
+}
+function clearMatch(){$('postal').value='';postalMatch=null;postalResults=[];$('locationChoices').hidden=true;$('locationResult').textContent='';showLocation()}
+for(const field of ['lat','lon'])$(field).addEventListener('input',clearMatch);
+for(const field of ['postal','country'])$(field).addEventListener('input',()=>{if(postalMatch)$('locationResult').textContent='Find the new postal code before saving, or clear the postal code to use current coordinates.';postalResults=[];$('locationChoices').hidden=true});
+function applyPlace(i){
+ const place=postalResults[i];if(!place)return;
+ $('lat').value=place.lat;$('lon').value=place.lon;
+ postalMatch={country:$('country').value.trim().toUpperCase(),postal_code:$('postal').value.trim().toUpperCase(),place:place.place};showLocation();
+ $('locationResult').className='online';$('locationResult').textContent='Location found. Save ADS-B settings to apply.';
+}
+$('locationChoices').onchange=()=>applyPlace(Number($('locationChoices').value));
+$('lookup').onclick=async()=>{
+ if(looking||saving)return;
+ if(!$('token').value){$('locationResult').className='error';$('locationResult').textContent='Enter the AirMon control token above first.';$('token').focus();return}
+ const country=$('country').value.trim().toUpperCase(),postal=$('postal').value.trim().toUpperCase();
+ if(!postal||!country){$('locationResult').className='error';$('locationResult').textContent='Enter country and ZIP / postal code.';return}
+ looking=true;$('lookup').disabled=$('save').disabled=true;$('locationResult').className='';$('locationResult').textContent='Looking up location…';$('locationChoices').hidden=true;
+ try{
+  const r=await fetch('/api/location',{method:'POST',headers:{'Content-Type':'application/json','X-AirMon-Token':$('token').value},body:JSON.stringify({country,postal_code:postal}),signal:AbortSignal.timeout(8000)});
+  const d=await r.json();if(!r.ok)throw Error(d.error||'Lookup failed');
+  if(country!==$('country').value.trim().toUpperCase()||postal!==$('postal').value.trim().toUpperCase())throw Error('Postal code changed. Try again.');
+  postalResults=d.places;$('country').value=d.country;$('postal').value=d.postal_code;
+  $('locationChoices').replaceChildren(...postalResults.map((p,i)=>{let o=document.createElement('option');o.value=i;o.textContent=p.place;return o}));
+  $('locationChoices').hidden=postalResults.length<2;applyPlace(0);
+ }catch(e){$('locationResult').className='error';$('locationResult').textContent=e.message+' Existing coordinates unchanged.'}
+ finally{looking=false;$('lookup').disabled=$('save').disabled=false}
+};
+let testingFeed=false;
+async function verifyFeed(manual){
+ if(testingFeed||saving||looking)return;
+ const token=$('token').value,host=$('feedHost').value.trim(),url=$('url').value.trim();
+ if(!token||!(manual?url:host)){$('feedResult').textContent='Enter the control token and '+(manual?'JSON URL':'feeder IP address')+'.';return}
+ testingFeed=true;$('findFeed').disabled=$('testFeed').disabled=$('save').disabled=true;$('feedResult').textContent='Testing receiver…';
+ try{const r=await fetch('/api/feed-test',{method:'POST',headers:{'Content-Type':'application/json','X-AirMon-Token':token},body:JSON.stringify(manual?{url}:{host}),signal:AbortSignal.timeout(18000)});const d=await r.json();if(!r.ok)throw Error(d.error||'Feeder test failed');$('url').value=d.url;$('feedHost').value=new URL(d.url).host;$('feedResult').textContent='Connected · '+d.aircraft+' aircraft · feed age '+d.age+'s · '+d.url+' · Save to activate.'}
+ catch(e){$('feedResult').textContent=e.message}
+ finally{testingFeed=false;$('findFeed').disabled=$('testFeed').disabled=$('save').disabled=false}
+}
+$('findFeed').onclick=()=>verifyFeed(false);$('testFeed').onclick=()=>verifyFeed(true);
+$('feedHost').oninput=()=>{$('url').value='';$('feedResult').textContent='Find receiver JSON or enter a manual URL.';$('manualFeed').open=false};
+function updateExchangeRate(){let n=Number($('exchangeLimit').value);$('exchangeRate').textContent=Number.isInteger(n)&&n>=1&&n<=288?'Poll about every '+(Math.max(300,Math.ceil(86400/n))/60).toFixed(1)+' min or longer · max '+(n*31)+' requests in 31 days.':'Enter a limit from 1 to 288.'}
+function updateSettings(){let net=$('provider').value!=='local',paid=$('provider').value==='adsbx';$('lolFields').hidden=paid;$('exchangeFields').hidden=!paid;$('exchangeLimit').disabled=!paid;$('exchangeConsent').required=paid&&$('enabled').checked;updateExchangeRate();$('localFields').hidden=net;$('networkFields').hidden=!net;$('url').required=false;$('lat').required=net;$('lon').required=net;$('radius').required=net;if(net&&(!$('lat').value||!$('lon').value))$('coordinates').open=true}
+$('provider').onchange=()=>{$('exchangeConsent').checked=false;$('resumeExchange').checked=false;updateSettings()};$('enabled').onchange=()=>{if(!$('enabled').checked)$('exchangeConsent').checked=false;updateSettings()};$('exchangeLimit').oninput=updateExchangeRate;for(const field of ['lat','lon'])$(field).addEventListener('invalid',()=>{$('coordinates').open=true});
+$('form').onsubmit=async e=>{e.preventDefault();if(saving||looking||testingFeed)return;
+ if($('enabled').checked&&$('provider').value==='local'&&!$('url').value){$('feedResult').textContent='Find receiver JSON or enter a manual URL before saving.';return}
+ const typedPostal=$('postal').value.trim().toUpperCase(),typedCountry=$('country').value.trim().toUpperCase();
+ if(typedPostal&&(!postalMatch||postalMatch.postal_code!==typedPostal||postalMatch.country!==typedCountry)){
+  $('result').className='error';$('result').textContent='Find the entered postal code first, or clear it to use manual coordinates.';return
+ }
+ saving=true;$('lookup').disabled=$('save').disabled=true;$('result').textContent='Saving…';$('result').className='';try{const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json','X-AirMon-Token':$('token').value},body:JSON.stringify({enabled:$('enabled').checked,url:$('url').value||data?.config?.url||'http://127.0.0.1/tar1090/data/aircraft.json',provider:$('provider').value,lat:$('lat').value===''?null:Number($('lat').value),lon:$('lon').value===''?null:Number($('lon').value),postal_code:typedPostal?(postalMatch?.postal_code||''):'',country:typedPostal?postalMatch.country:'US',place:typedPostal?postalMatch.place:'',radius:Number($('radius').value),tier:$('tier').value,api_key:$('provider').value==='adsblol'?$('apiKey').value:'',clear_key:$('provider').value==='adsblol'&&$('clearKey').checked,exchange_key:$('provider').value==='adsbx'?$('exchangeKey').value:'',clear_exchange_key:$('provider').value==='adsbx'&&$('clearExchangeKey').checked,exchange_consent:$('provider').value==='adsbx'&&$('exchangeConsent').checked,exchange_limit:$('provider').value==='adsbx'?Number($('exchangeLimit').value):(data?.config?.exchange_limit??120),resume_exchange:$('provider').value==='adsbx'&&$('resumeExchange').checked})});const d=await r.json();if(!r.ok)throw Error(d.error||'Save failed');$('result').textContent='Saved. Feed will reconnect automatically.';$('result').className='online';$('token').value='';$('apiKey').value='';$('clearKey').checked=false;$('exchangeKey').value='';$('clearExchangeKey').checked=false;$('resumeExchange').checked=false;initialized=false}catch(e){$('result').textContent=e.message;$('result').className='error'}finally{saving=false;$('lookup').disabled=$('save').disabled=false}};
+const canvas=$('mapCanvas'),ctx=canvas.getContext('2d');
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),rad=Math.PI/180,deg=180/Math.PI;
+let center={lat:0,lon:0},reference=null,zoom=3,fitted=false,queued=false,hit=[],shown=0;
+let pinch=null;
+const tiles=new Map(), failed=new Map(), MAX_TILES=100;
+const TILE_URL='https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+function world(lat,lon,z){let n=256*2**z,phi=clamp(lat,-85.05112878,85.05112878)*rad;return {x:(lon+180)/360*n,y:(1-Math.asinh(Math.tan(phi))/Math.PI)/2*n}}
+function geo(x,y,z){let n=256*2**z;return {lat:Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*deg,lon:((x/n*360)%360+360)%360-180}}
+function deltaX(x,c,z){let n=256*2**z;return ((x-c+n/2)%n+n)%n-n/2}
+function screen(lat,lon,w,h){let p=world(lat,lon,zoom),c=world(center.lat,center.lon,zoom);return {x:w/2+deltaX(p.x,c.x,zoom),y:h/2+p.y-c.y}}
+function fitTraffic(){
+ let rows=positioned();if(!rows.length)return;
+ // Circular mean longitude avoids a bad fit across the antimeridian.
+ let x=0,y=0;for(let a of rows){x+=Math.cos(a.lon*rad);y+=Math.sin(a.lon*rad)}
+ let mid=Math.atan2(y,x)*deg, lat0=Math.min(...rows.map(a=>a.lat)),lat1=Math.max(...rows.map(a=>a.lat)), offsets=rows.map(a=>((a.lon-mid+540)%360)-180),lo=Math.min(...offsets),hi=Math.max(...offsets);
+ let lon=((mid+(lo+hi)/2+540)%360)-180;
+ let y0=world(lat0,lon,0).y,y1=world(lat1,lon,0).y;
+ center=geo(world(0,lon,0).x,(y0+y1)/2,0);
+ const w=canvas.clientWidth||600,h=canvas.clientHeight||400;
+ const spanX=Math.max((hi-lo)/360*256,.05),spanY=Math.max(Math.abs(y0-y1),.05);
+ zoom=clamp(Math.floor(Math.log2(Math.min(Math.max(100,w-100)/spanX,Math.max(100,h-100)/spanY))),2,12);
+ if(!reference)reference={...center};fitted=true;drawSoon();
+}
+function color(a){const n=a.alt_baro??a.alt_geom;return !valid(n)?'#e0c993':n<5000?'#f5b64a':n<15000?'#7bd493':n<30000?'#61c6ee':'#b8a0ff'}
+function drawSoon(){if(settings||view!=='map'||queued||document.hidden)return;queued=true;requestAnimationFrame(()=>{queued=false;draw()})}
+function tile(z,x,y,allowRequest=true){
+ let n=2**z;if(y<0||y>=n)return null;x=((x%n)+n)%n;let k=z+'/'+x+'/'+y,t=tiles.get(k);
+ if(t){tiles.delete(k);tiles.set(k,t);return t}
+ if(!allowRequest)return null;
+ if(failed.has(k)&&Date.now()-failed.get(k)<60000)return null;
+ // Request only currently visible tiles; browser HTTP cache handles expiry.
+ const im=new Image();t={im,ready:false};tiles.set(k,t);
+ im.onload=()=>{t.ready=true;drawSoon()};im.onerror=()=>{failed.set(k,Date.now());tiles.delete(k);drawSoon()};
+ im.src=TILE_URL.replace('{z}',z).replace('{x}',x).replace('{y}',y);
+ while(tiles.size>MAX_TILES)tiles.delete(tiles.keys().next().value);
+ while(failed.size>MAX_TILES)failed.delete(failed.keys().next().value);
+ return t;
+}
+function draw(){
+ if(settings||view!=='map')return;
+ let w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
+ let dpr=Math.min(2,window.devicePixelRatio||1);if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#111c1b';ctx.fillRect(0,0,w,h);ctx.strokeStyle='#314340';ctx.lineWidth=1;
+ // Grid provides a usable relative display if tiles are off/unavailable.
+ for(let i=0;i<w;i+=64){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,h);ctx.stroke()}for(let i=0;i<h;i+=64){ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(w,i);ctx.stroke()}
+ let visibleTiles=0,readyTiles=0;
+ if(fitted&&$('baseTiles').checked){
+  // World coordinates permit fractional zoom. Tile URLs always use an integer level.
+  // During pinch, use only existing cached tiles at a nearby level; no new requests.
+  const tileZ=pinch?clamp(pinch.tileZ,Math.floor(zoom)-1,Math.ceil(zoom)+1):Math.round(zoom);
+  const z=clamp(tileZ,2,12),scale=2**(zoom-z),c=world(center.lat,center.lon,z);
+  const left=c.x-w/(2*scale),top=c.y-h/(2*scale);
+  const x0=Math.floor(left/256),x1=Math.floor((left+w/scale-1)/256),y0=Math.floor(top/256),y1=Math.floor((top+h/scale-1)/256);
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+   if(y<0||y>=2**z)continue;visibleTiles++;let t=tile(z,x,y,!pinch);
+   if(t?.ready){readyTiles++;ctx.globalAlpha=.68;ctx.drawImage(t.im,(x*256-left)*scale,(y*256-top)*scale,256*scale+.3,256*scale+.3);ctx.globalAlpha=1}
+  }
+ }
+ $('attribution').hidden=!$('baseTiles').checked;
+ // Great-circle rings drawn from the selected geographic reference.
+ if(reference&&Number($('rings').value)){
+  let step=Number($('rings').value);
+  for(let j=1;j<=3;j++){let distance=step*j,arc=distance/3440.065;ctx.beginPath();let p0;
+   for(let i=0;i<=72;i++){let b=i*5*rad,phi=reference.lat*rad,lam=reference.lon*rad,p2=Math.asin(Math.sin(phi)*Math.cos(arc)+Math.cos(phi)*Math.sin(arc)*Math.cos(b)),l2=lam+Math.atan2(Math.sin(b)*Math.sin(arc)*Math.cos(phi),Math.cos(arc)-Math.sin(phi)*Math.sin(p2)),p=screen(p2*deg,l2*deg,w,h);if(i===0||Math.abs(p.x-p0.x)>w*2)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);p0=p}
+   ctx.strokeStyle='#f5e2a8ad';ctx.lineWidth=1;ctx.setLineDash([5,5]);ctx.stroke();ctx.setLineDash([]);
+   let p=screen(reference.lat+distance/60,reference.lon,w,h);ctx.font='11px system-ui';ctx.fillStyle='#fff1c8';ctx.fillText(distance+' NM',p.x+4,p.y+3);
+  }
+  let p=screen(reference.lat,reference.lon,w,h);ctx.strokeStyle='#ffe4a6';ctx.beginPath();ctx.moveTo(p.x-5,p.y);ctx.lineTo(p.x+5,p.y);ctx.moveTo(p.x,p.y-5);ctx.lineTo(p.x,p.y+5);ctx.stroke();
+ }
+ if($('regional').checked&&fitted){
+  // Approximate airport reference coordinates, OurAirports public facility data.
+  for(let [name,lat,lon] of [['PHL',39.871899,-75.241096],['ACY',39.456201,-74.577511],['TTN',40.276699,-74.813499],['ILG',39.678699,-75.606499]]){
+   let p=screen(lat,lon,w,h);if(p.x<0||p.x>w||p.y<0||p.y>h)continue;
+   ctx.strokeStyle='#e9e3c7';ctx.lineWidth=1.4;ctx.beginPath();ctx.rect(p.x-4,p.y-4,8,8);ctx.stroke();ctx.font='bold 11px system-ui';ctx.strokeStyle='#14201a';ctx.lineWidth=3;ctx.strokeText(name,p.x+7,p.y-5);ctx.fillStyle='#fff4ce';ctx.fillText(name,p.x+7,p.y-5);
+  }
+ }
+ let rows=positioned().slice().sort((a,b)=>Number(a.hex===selected)-Number(b.hex===selected));hit=[];shown=0;let labelBoxes=[];
+ for(let a of rows){let p=screen(a.lat,a.lon,w,h);if(p.x<-24||p.x>w+24||p.y<-24||p.y>h+24)continue;shown++;
+  let isSel=a.hex===selected,old=data.status!=='online'||ageOf(a)===null||ageOf(a)>20,heading=a.track??a.calc_track;
+  ctx.save();ctx.translate(p.x,p.y);ctx.globalAlpha=old&&!isSel?.55:1;
+  if(isSel){ctx.fillStyle='#000a';ctx.strokeStyle='#ffc16b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,17,0,2*Math.PI);ctx.fill();ctx.stroke()}
+  ctx.fillStyle=color(a);ctx.strokeStyle='#111813';ctx.lineWidth=1.3;ctx.beginPath();
+  if(valid(heading)){ctx.rotate(heading*rad);ctx.moveTo(0,-12);ctx.lineTo(3,-2);ctx.lineTo(11,5);ctx.lineTo(11,8);ctx.lineTo(3,5);ctx.lineTo(2,11);ctx.lineTo(6,14);ctx.lineTo(-6,14);ctx.lineTo(-2,11);ctx.lineTo(-3,5);ctx.lineTo(-11,8);ctx.lineTo(-11,5);ctx.lineTo(-3,-2);ctx.closePath()}else ctx.arc(0,0,5,0,Math.PI*2);
+  ctx.fill();ctx.stroke();ctx.restore();hit.push({x:p.x,y:p.y,hex:a.hex});
+  if(isSel||zoom>=6){let t=labelOf(a)+(valid(a.alt_baro??a.alt_geom)?' '+((a.alt_baro??a.alt_geom)/1000).toFixed(1)+'k':'');ctx.font=isSel?'bold 13px system-ui':'11px system-ui';let bx={x:p.x+13,y:p.y-21,w:ctx.measureText(t).width+4,h:15};if(isSel||!labelBoxes.some(b=>bx.x<b.x+b.w&&bx.x+bx.w>b.x&&bx.y<b.y+b.h&&bx.y+bx.h>b.y)){labelBoxes.push(bx);ctx.lineWidth=3;ctx.strokeStyle='#121a15';ctx.strokeText(t,p.x+13,p.y-8);ctx.fillStyle=isSel?'#ffde9b':'#e8f0e8';ctx.fillText(t,p.x+13,p.y-8)}}
+ }
+ if(!rows.length){ctx.fillStyle='#c1ccc2';ctx.font='15px system-ui';ctx.textAlign='center';ctx.fillText('No current aircraft positions',w/2,h/2);ctx.textAlign='left'}
+ $('mapHint').textContent=shown+' visible · '+(current()?(network()?'network snapshot':'local feed'):'no current feed')+(data?.status==='stale'?' · STALE':'')+(reference?' · rings centered on map reference':'')+(pinch?' · zooming':$('baseTiles').checked&&fitted&&readyTiles<visibleTiles?' · map tiles loading or unavailable (grid remains usable)':'');
+}
+function switchView(v){view=v;for(const [id,mode] of [['mapNav','map'],['listNav','list']]){if(!settings&&mode===v)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')}$('mapPanel').hidden=v!=='map';$('tablePanel').hidden=v!=='list';$('mapTab').setAttribute('aria-pressed',String(v==='map'));$('listTab').setAttribute('aria-pressed',String(v==='list'));if(v==='map'){if(!fitted)fitTraffic();drawSoon()}else renderTable()}
+if(settings)$('settingsNav').setAttribute('aria-current','page');else{switchView(view);$('mapNav').onclick=e=>{e.preventDefault();switchView('map')};$('listNav').onclick=e=>{e.preventDefault();switchView('list')}}$('mapTab').onclick=()=>switchView('map');$('listTab').onclick=()=>switchView('list');$('clearSelection').onclick=()=>choose(null);
+$('fit').onclick=fitTraffic;$('ringCenter').onclick=()=>{reference={...center};drawSoon()};$('rings').onchange=drawSoon;$('baseTiles').onchange=drawSoon;$('regional').onchange=drawSoon;
+function localPoint(e){const b=canvas.getBoundingClientRect();return {x:e.clientX-b.left,y:e.clientY-b.top}}
+function pointGeo(p,z=zoom){let c=world(center.lat,center.lon,z);return geo(c.x+p.x-canvas.clientWidth/2,c.y+p.y-canvas.clientHeight/2,z)}
+function anchorView(anchor,p,next){
+ zoom=clamp(next,2,12);let c=world(anchor.lat,anchor.lon,zoom);
+ center=geo(c.x-p.x+canvas.clientWidth/2,clamp(c.y-p.y+canvas.clientHeight/2,0,256*2**zoom),zoom);
+ fitted=true;drawSoon();
+}
+function zoomBy(d,point={x:canvas.clientWidth/2,y:canvas.clientHeight/2}){anchorView(pointGeo(point),point,zoom+d)}
+$('zoomIn').onclick=()=>zoomBy(1);$('zoomOut').onclick=()=>zoomBy(-1);
+let wheelAt=0;
+canvas.addEventListener('wheel',e=>{e.preventDefault();if(e.deltaY&&performance.now()-wheelAt>75){wheelAt=performance.now();zoomBy(e.deltaY<0?1:-1,localPoint(e))}},{passive:false});
+const pointers=new Map();let drag=null,nativeGesture=null;
+// iOS/WebKit can suppress multi-touch pointer streams. Use non-passive
+// TouchEvents for touchscreens, separate PointerEvents for mouse and pen.
+let directTouch='ontouchstart' in window;
+let touchActive=false;
+function midpoint(a,b){return {x:(a.x+b.x)/2,y:(a.y+b.y)/2}}
+function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function beginDrag(p,noTap=false){drag={id:p.id,x:p.x,y:p.y,c:world(center.lat,center.lon,zoom),move:noTap}}
+function beginPinch(){
+ const [a,b]=[...pointers.values()];let m=midpoint(a,b);
+ pinch={anchor:pointGeo(m),distance:Math.max(1,distance(a,b)),zoom,tileZ:Math.round(zoom)};
+ drag=null;
+}
+function startContact(p){
+ if(pointers.size>=2||pointers.has(p.id))return false;
+ pointers.set(p.id,p);
+ if(pointers.size===1)beginDrag(p);else beginPinch();
+ return true;
+}
+function moveContacts(){
+ if(nativeGesture)return;
+ if(pinch&&pointers.size===2){
+  let [a,b]=[...pointers.values()];let m=midpoint(a,b),ratio=Math.max(1,distance(a,b))/pinch.distance;
+  anchorView(pinch.anchor,m,pinch.zoom+Math.log2(ratio));
+ }else if(drag&&pointers.has(drag.id)){
+  let p=pointers.get(drag.id),dx=p.x-drag.x,dy=p.y-drag.y;
+  if(Math.hypot(dx,dy)>5)drag.move=true;
+  if(drag.move){center=geo(drag.c.x-dx,clamp(drag.c.y-dy,0,256*2**zoom),zoom);fitted=true;drawSoon()}
+ }
+}
+function endContact(id,p,cancelled=false){
+ if(!pointers.has(id))return;
+ let wasPinching=!!pinch;pointers.delete(id);
+ if(wasPinching){
+  pinch=null;drag=null;
+  if(pointers.size===1)beginDrag([...pointers.values()][0],true);
+  drawSoon();
+ }else if(drag&&drag.id===id){
+  if(!cancelled&&!drag.move&&Math.hypot(p.x-drag.x,p.y-drag.y)<=5){
+   let dist=23,best=null;for(let a of hit){let d=Math.hypot(p.x-a.x,p.y-a.y);if(d<dist){dist=d;best=a.hex}}if(best)choose(best);
+  }
+  drag=null;
+ }
+}
+function prevent(e){if(e.cancelable)e.preventDefault()}
+function touchPoint(t){return {...localPoint(t),id:'touch:'+t.identifier}}
+function clearContacts(){pointers.clear();drag=null;pinch=null;nativeGesture=null}
+canvas.addEventListener('touchstart',e=>{
+ prevent(e);directTouch=true;
+ if(!touchActive||nativeGesture){clearContacts();touchActive=true}
+ for(const t of Array.from(e.targetTouches||e.touches))startContact(touchPoint(t));
+},{passive:false});
+canvas.addEventListener('touchmove',e=>{
+ prevent(e);if(!touchActive)return;
+ // Update both fingers before calculating the new midpoint and scale.
+ for(const t of Array.from(e.targetTouches||e.touches)){let p=touchPoint(t);if(pointers.has(p.id))pointers.set(p.id,p)}
+ moveContacts();
+},{passive:false});
+function finishTouch(e,cancelled){
+ prevent(e);
+ if(!touchActive)return;
+ if(cancelled){clearContacts();touchActive=false;drawSoon();return}
+ for(const t of Array.from(e.changedTouches)){let p=touchPoint(t);endContact(p.id,p,false)}
+ // If a third finger was ignored, do not convert the remaining touch into a tap.
+ if(!(e.targetTouches||e.touches).length){clearContacts();touchActive=false;drawSoon()}
+}
+canvas.addEventListener('touchend',e=>finishTouch(e,false),{passive:false});
+canvas.addEventListener('touchcancel',e=>finishTouch(e,true),{passive:false});
+function ignorePointer(e){return touchActive||(e.pointerType==='touch'&&directTouch)}
+canvas.addEventListener('pointerdown',e=>{
+ if(ignorePointer(e)||e.pointerType==='mouse'&&e.button!==0)return;
+ const p={...localPoint(e),id:e.pointerId};
+ if(startContact(p)){try{canvas.setPointerCapture(p.id)}catch(_){}prevent(e)}
+});
+canvas.addEventListener('pointermove',e=>{
+ if(ignorePointer(e)||!pointers.has(e.pointerId))return;
+ pointers.set(e.pointerId,{...localPoint(e),id:e.pointerId});moveContacts();prevent(e);
+});
+for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,e=>{
+ if(!ignorePointer(e))endContact(e.pointerId,localPoint(e),name!=='pointerup')
+});
+// Native WebKit GestureEvents are a fallback if the webview provides scale
+// but not a usable two-contact stream. Never apply both zoom paths.
+canvas.addEventListener('gesturestart',e=>{
+ prevent(e);
+ if(pointers.size>=2)return;
+ drag=null;
+ let p=valid(e.clientX)&&valid(e.clientY)?localPoint(e):{x:canvas.clientWidth/2,y:canvas.clientHeight/2};
+ nativeGesture={anchor:pointGeo(p),point:p,zoom};pinch={tileZ:Math.round(zoom)};
+},{passive:false});
+canvas.addEventListener('gesturechange',e=>{
+ prevent(e);
+ if(nativeGesture&&pointers.size<2&&valid(e.scale)&&e.scale>0)anchorView(nativeGesture.anchor,nativeGesture.point,nativeGesture.zoom+Math.log2(e.scale))
+},{passive:false});
+canvas.addEventListener('gestureend',e=>{prevent(e);if(nativeGesture){nativeGesture=null;pinch=null;drawSoon()}},{passive:false});
+canvas.addEventListener('dblclick',prevent,{passive:false});
+for(const target of [$('zoomIn'),$('zoomOut')]){
+ for(const name of ['gesturestart','gesturechange','gestureend','dblclick'])target.addEventListener(name,prevent,{passive:false});
+}
+window.addEventListener('blur',()=>{clearContacts();touchActive=false;drawSoon()});
+for(const key of ['baseTiles','regional','rings']){
+ const el=$(key);try{let v=localStorage.getItem('airmon.map.'+key);if(v!==null){if(el.type==='checkbox')el.checked=v==='true';else if([...el.options].some(o=>o.value===v))el.value=v}}catch(e){}
+ el.addEventListener('change',()=>{try{localStorage.setItem('airmon.map.'+key,el.type==='checkbox'?String(el.checked):el.value)}catch(e){}});
+}
+new ResizeObserver(drawSoon).observe(canvas);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)drawSoon()});
+
+poll();
+</script></body><script>
+;(()=>{if(window.parent===window)return;const origin=new URL(location.href);origin.port='8091';const routes={deck:[8091,'/'],adsb:[8094,'/'],acars:[8095,'/'],statistics:[8091,'/statistics'],setup:[8091,'/setup'],engineering:[8092,'/']};
+const nav=document.querySelector('.mainnav');if(!nav)return;
+for(const a of nav.querySelectorAll('a'))a.addEventListener('click',e=>{if(e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;const u=new URL(a.href);const view=Object.keys(routes).find(k=>u.hostname===location.hostname&&u.port===String(routes[k][0])&&u.pathname===routes[k][1]&&!u.search&&!u.hash);if(view){e.preventDefault();window.parent.postMessage({type:'airmon:navigate',view},origin.origin)}});
+})();</script></html>

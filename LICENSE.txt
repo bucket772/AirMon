@@ -1,0 +1,2 @@
+AirMon application source is distributed under GPL-3.0-only (see COPYING).
+External dependencies including xng, SoapySDR, and vendor drivers remain independently licensed; no vendor driver binaries are included.

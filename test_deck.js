@@ -1,0 +1,20 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const text=fs.readFileSync(__dirname+'/deck.html','utf8');
+let now=1000;
+const a={id:8807,rx:'2',serial:'RSP',f:124350000,modulation:'am'};
+const b={id:8791,rx:'1',serial:'RTL',f:123800000,modulation:'am'};
+const ctx={channels:[a,b],met:{8807:{level_dbfs:-40},8791:{open:1}},sourceSQL:{2:'off',1:'auto'},active:new Set([8807,8791]),gates:new Map([[8807,{open:true}]]),pref:()=>({mode:'auto'}),performance:{now:()=>now},sqlKey:c=>c.serial,lastSignal:new Map()};
+vm.createContext(ctx);
+vm.runInContext(text.slice(text.indexOf('function signalDetected('),text.indexOf('function displayZone(')),ctx);
+ctx.updateSignalHistory();assert.equal(ctx.lastSignal.get('RSP'),1000);assert.equal(ctx.lastSignal.get('RTL'),1000);
+now=2000;ctx.gates.get(8807).open=false;ctx.active.delete(8791);ctx.updateSignalHistory();assert.equal(ctx.lastSignal.get('RSP'),1000);assert.equal(ctx.lastSignal.get('RTL'),1000);
+now=3000;ctx.gates.get(8807).open=true;ctx.pref=()=>({mode:'off'});ctx.updateSignalHistory();assert.equal(ctx.lastSignal.get('RSP'),1000);
+ctx.pref=()=>({mode:'auto'});ctx.updateSignalHistory();assert.equal(ctx.lastSignal.get('RSP'),3000);
+console.log('PASS: RX2 software SQL gate, idle timer, bypass, RX1 native numeric state');
+const eng=fs.readFileSync(__dirname+'/index.html','utf8'),links={xng:{},xng2:{}};
+for(const a of Object.values(links)){a.removeAttribute=function(k){delete this[k]};a.setAttribute=function(k,v){this[k]=v}}
+const ectx={URL,location:{href:'http://192.168.1.20:8092/'},$:key=>links[key]};
+vm.createContext(ectx);vm.runInContext(eng.slice(eng.indexOf('function receiverLinks('),eng.indexOf('function render(d)')),ectx);
+ectx.receiverLinks({'1':'acars','2':'airband'});assert.equal(links.xng.href,'http://192.168.1.20:8095/');assert.equal(links.xng2.href,'http://192.168.1.20:8089/');
+ectx.receiverLinks({'1':'airband','2':'off'});assert.equal(links.xng.href,'http://192.168.1.20:8088/');assert.equal(links.xng2.href,undefined);
+console.log('PASS: engineering mode-aware receiver links and idle slot');

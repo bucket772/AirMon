@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AirMon ACARS</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{--amber:#ffc16b;--green:#91d8a2;--yellow:#ffcc66;--red:#ff9690;--muted:#a9b6aa;--border:#4c5b51;--dark:#151c18}
+body{margin:20px auto;padding:0 12px;max-width:850px;background:#232825;color:#dce6dc;font:16px system-ui}h1,h2,p{margin:0}h1{color:var(--amber);font-size:24px}h1 small{font-size:14px;color:var(--muted)} small,.muted{color:var(--muted);font-size:13px}a{color:#a5cbe6}nav,header,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.spread{justify-content:space-between}nav{margin:12px 0;font-size:14px}button,a.action{font:inherit;background:#202820;color:#e1e9e0;border:1px solid #657366;border-radius:5px;min-height:44px;padding:10px;text-decoration:none;cursor:pointer;touch-action:manipulation}button:disabled{opacity:.45;cursor:default}button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #e5edff;outline-offset:3px}
+.filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0}.filter{color:var(--tone);border-color:var(--tone);padding:10px 4px;font-weight:700;font-size:clamp(11px,2.9vw,15px)}.filter span{display:block;font:700 24px monospace;margin-top:4px}.filter[aria-pressed=true]{background:var(--fill);box-shadow:inset 0 0 0 1px var(--tone)}.complete{--tone:var(--green);--fill:#233b2c}.incomplete{--tone:var(--yellow);--fill:#3c3422}.error{--tone:var(--red);--fill:#3c2628}
+.panel{background:var(--dark);border:1px solid var(--border);border-radius:7px;padding:18px;min-height:230px}.reader{border-left:4px solid var(--tone,var(--border))}.identity{font:700 clamp(25px,6vw,37px) monospace;color:var(--amber);overflow-wrap:anywhere}.quality{font-size:12px;font-weight:700;color:var(--tone);border:1px solid currentColor;padding:5px 7px;border-radius:3px}.meta{display:flex;flex-wrap:wrap;gap:8px 16px;color:var(--muted);font-size:13px;margin:9px 0 15px}.desc{font-size:19px;font-weight:650;margin:12px 0}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.field{border-top:1px solid #39473d;padding-top:9px;overflow-wrap:anywhere}.field strong{display:block;font-size:17px;line-height:1.35;margin-top:4px}.message{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 monospace;background:#101713;padding:12px;border-radius:4px;max-height:340px;overflow:auto}details{margin:12px 0 0}summary{color:#a5cbe6;cursor:pointer;padding:8px 0}.status{font-size:13px;font-weight:700}.ok{color:var(--green)}.warn{color:var(--yellow)}.bad{color:var(--red)}.controls{margin:12px 0;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}.controls #newer{justify-self:end}.controls #older{justify-self:start}#counter{text-align:center;font:14px monospace;color:var(--muted)}#latest{width:100%;color:var(--green);border-color:var(--green);background:#22392a;font-weight:700}#latest:disabled{color:var(--muted);border-color:var(--border);background:#202820;opacity:1}.empty{padding:22px 0;color:var(--muted)}#notice{margin:8px 0}#test{border:1px solid var(--yellow);padding:10px;margin:10px 0;color:var(--yellow)}footer{margin:16px 0;color:var(--muted);font-size:13px;line-height:1.5}
+@media(max-width:480px){body{margin:12px auto}.panel{padding:12px}.fields{gap:8px}.field strong{font-size:16px}.controls button{padding:10px 8px}nav{gap:8px}}
+select{width:100%;min-height:44px;background:#202820;color:#dce6dc;border:1px solid #657366;border-radius:5px;padding:8px;font:inherit}
+.flight-nav{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}.flight-nav label{display:block;color:var(--muted);font-size:13px;margin-bottom:4px}
+@media(max-width:480px){.flight-nav{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>AIRMON · ACARS <small>v0.5.0 RC5</small></h1><span id="status" class="status warn" role="status">CONNECTING</span></header>
+<style>.mainnav,.setupnav{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0;align-items:center}.mainnav a,.setupnav a{display:inline-block;color:#a5cbe6;background:#202820;text-decoration:none;border:1px solid #45524a;border-radius:5px;padding:8px 10px;font-size:14px}.mainnav a[aria-current],.setupnav a[aria-current]{color:#ffc16b;border-color:#ffc16b;background:#3b3326}.setupnav{padding-bottom:8px;border-bottom:1px solid #45524a}.setupnav a{font-size:13px}.mainnav a:focus-visible,.setupnav a:focus-visible{outline:2px solid #fff}</style><nav class="mainnav" aria-label="Main navigation"><a data-port="8091" href="/" id="deck">Flight Deck</a><a data-port="8094" href="/" id="adsb">ADS-B</a><a data-port="8095" href="/" aria-current="page">ACARS</a><a data-port="8091" href="/statistics">Statistics</a><a data-port="8091" href="/setup">Setup</a><a data-port="8092" href="/">Engineering</a></nav><nav class="setupnav" aria-label="ACARS views"><a href="/" aria-current="page">Message reader</a><a href="/history">Message log</a><a href="/api/acars/export" download>Export</a></nav><script>for(const a of document.querySelectorAll('a[data-port]')){const u=new URL(location.href);u.port=a.dataset.port;u.pathname=a.getAttribute('href');u.search='';u.hash='';a.href=u.href}</script>
+<div class="filters" role="group" aria-label="Message category">
+<button class="filter complete" id="complete" aria-pressed="true">COMPLETE<span id="completeCount">—</span></button>
+<button class="filter incomplete" id="incomplete" aria-pressed="false">INCOMPLETE<span id="incompleteCount">—</span></button>
+<button class="filter error" id="error" aria-pressed="false">ERRORS<span id="errorCount">—</span></button>
+</div>
+<p id="test" hidden>SIMULATED TEST RECEIVED · not RF traffic.</p>
+<div class="row spread" style="margin-bottom:8px"><span id="mode" class="muted">Live · complete messages</span><button id="pause">Pause live</button></div>
+<div class="flight-nav" id="flightNav">
+<div><label for="flights">Recent flights · last 2 hours</label><select id="flights"><option value="">Live · all flights</option></select></div>
+<div><label for="reports">Reports from this aircraft / flight</label><select id="reports" disabled><option>—</option></select></div>
+</div>
+<section class="panel reader complete" id="reader" aria-label="Selected ACARS message"><p class="empty">Waiting for messages…</p></section>
+<div class="controls"><button id="older" disabled>◀ Older</button><span id="counter">—</span><button id="newer" disabled>Newer ▶</button></div>
+<button id="latest" disabled>LIVE · LATEST MESSAGE</button><p id="notice" class="muted" role="status"></p>
+<footer>Complete means the decoder reported a finished assembly or a standalone end-of-message with acceptable reported quality. It does not independently verify CRC. Empty routine messages and decoder duplicates remain available in the message log. Flight matching uses the transmitted flight identifier and registration within two hours of the selected report. Separate reports are never concatenated. Historical data only; not for navigation or operational decisions.</footer>
+<script>
+const $=id=>document.getElementById(id);
+function urlPort(port){const u=new URL(location.href);u.port=port;u.pathname='/';u.search='';u.hash='';return u.href}
+$('deck').href=urlPort('8091');$('adsb').href=urlPort('8094');
+const categories=['complete','incomplete','error'];
+const names={complete:'Complete',incomplete:'Incomplete',error:'Errors'};
+let cat='complete',follow=true,pin=null,current=null,lastRendered='',controller=null,request=0,scope=false;
+function el(tag,txt,cls){const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e}
+function heard(t){return typeof t==='number'?new Date(t*1000).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}):'—'}
+function setStatus(d){let s=$('status');s.textContent=d.status==='receiving'?'● RECEIVING':d.status==='storage_error'?'STORAGE ERROR':'LISTENING';s.className='status '+(d.status==='receiving'?'ok':d.status==='storage_error'?'bad':'warn')}
+function hold(){if(current&&follow){follow=false;pin=current.id;updateMode();load()}}
+function updateMode(){$('mode').textContent=cat==='complete'?(follow?'Live · complete messages':scope?'Paused · reading flight reports':'Paused · reading message'):'Review · '+names[cat].toLowerCase();$('pause').hidden=cat!=='complete';$('pause').textContent=follow?'Pause live':'Resume live';$('pause').disabled=!current}
+function renderMessage(m,expired){
+ const key=cat+':'+(m?.id??(expired?'expired':'empty'));
+ if(key===lastRendered)return;lastRendered=key;
+ const reader=$('reader');reader.className='panel reader '+cat;reader.replaceChildren();
+ if(!m){reader.append(el('p',expired?'This message is no longer retained. Select Latest to return.':'No '+names[cat].toLowerCase()+' messages in retained history.','empty'));return}
+ const d=m.display||{},head=el('div',null,'row spread');
+ head.append(el('span',m.flight||m.tail||'Unknown flight','identity'),el('span',cat==='complete'?'COMPLETE':cat==='error'?'DECODER ERROR':'INCOMPLETE','quality'));reader.append(head);
+ if(d.airline||m.tail)reader.append(el('p',[d.airline,m.tail].filter(Boolean).join(' · '),'muted'));
+ const meta=el('div',null,'meta');for(const f of [Number(m.freq).toFixed(3)+' MHz',m.label,m.station,heard(m.received),m.msgno?'MSG '+m.msgno:''].filter(Boolean))meta.append(el('span',f));reader.append(meta);
+ reader.append(el('h2',d.description||'Unclassified message','desc'));
+ if(d.details?.length){const fields=el('div',null,'fields');for(const f of d.details){const field=el('div',null,'field');field.append(el('small',f.label),el('strong',f.value));fields.append(field)}reader.append(fields)}
+ if(cat==='incomplete')reader.append(el('p','Partial, out-of-sequence or unverified record.','warn'));
+ if(cat==='error')reader.append(el('p','Reported decoding or integrity error. Treat all fields as unreliable.','bad'));
+ const text=m.text||'(No message text)';
+ if(d.details?.length||d.fold||text.length>240){const full=el('details');full.append(el('summary','Full message text'),el('pre',text,'message'));full.ontoggle=()=>{if(full.open)hold()};reader.append(full)}
+ else reader.append(el('pre',text,'message'));
+ if(m.has_raw){const raw=el('details');const pre=el('pre','Open to load…','message');let loaded=false;raw.append(el('summary','Original decoder JSON'),pre);raw.ontoggle=async()=>{if(!raw.open)return;hold();if(loaded)return;loaded=true;try{const r=await fetch('/api/acars/raw?id='+encodeURIComponent(m.id),{cache:'no-store'});if(!r.ok)throw Error('Original unavailable');pre.textContent=(await r.json()).raw??'Original unavailable'}catch(e){pre.textContent=e.message;loaded=false}};reader.append(raw)}
+}
+let nav={older:null,newer:null};
+function selectOptions(id,items,value){
+ const e=$(id);if(document.activeElement===e&&e.dataset.ready)return;
+ const sig=JSON.stringify(items);if(e.dataset.sig!==sig){e.replaceChildren();for(const [v,label] of items){const o=el('option',label);o.value=String(v);e.append(o)}e.dataset.sig=sig;e.dataset.ready='1'}
+ if([...e.options].some(o=>o.value===String(value)))e.value=String(value);
+}
+function render(d){
+ setStatus(d);$('test').hidden=!d.test;for(const k of categories)$(k+'Count').textContent=d.counts[k]??0;
+ current=d.message;if(!follow&&pin===null&&current)pin=current.id;
+ renderMessage(current,d.expired);nav={older:d.older_id,newer:d.newer_id};
+ $('flightNav').hidden=cat!=='complete';
+ const reports=d.flight_reports||[],flights=d.recent_flights||[];
+ if(cat==='complete'){
+   const selected=scope&&current?flights.find(f=>f.flight===current.flight&&f.tail===current.tail):null;
+   const opts=[['','Live · all flights'],...flights.map(f=>[f.id,f.flight+' · '+f.tail+' ('+f.n+')'])];
+   if(scope&&current&&!selected)opts.push([current.id,current.flight+' · '+current.tail+' (history)']);
+   selectOptions('flights',opts,scope&&current?(selected?.id??current.id):'');
+   const ropts=reports.map(r=>[r.id,heard(r.received)+' · '+(r.title||r.label)+' · '+(r.msgno||'—')]);
+   selectOptions('reports',ropts.length?ropts:[['','No matched reports']],current?.id??'');
+   $('reports').disabled=reports.length<2;
+   if(scope&&current){const i=reports.findIndex(r=>r.id===current.id);nav={older:i>=0?reports[i+1]?.id??null:null,newer:i>0?reports[i-1].id:null};}
+ }
+ $('older').textContent=scope&&cat==='complete'?'◀ Older report':'◀ Older';
+ $('newer').textContent=scope&&cat==='complete'?'Newer report ▶':'Newer ▶';
+ $('older').disabled=nav.older==null;$('newer').disabled=nav.newer==null;
+ $('counter').textContent=current?(scope&&cat==='complete'&&reports.length?(reports.findIndex(r=>r.id===current.id)+1)+' / '+reports.length:(d.newer_count+1)+' / '+d.counts[cat]):'—';
+ const latest=$('latest');latest.disabled=(cat==='complete'&&follow)||(!d.latest_id);
+ latest.textContent=cat==='complete'&&follow?'LIVE · LATEST MESSAGE':d.newer_count>0?d.newer_count+' NEW '+(d.newer_count===1?'MESSAGE':'MESSAGES')+' · GO TO LATEST':cat==='complete'?'RESUME LIVE':'GO TO LATEST';
+ $('notice').textContent=d.status==='storage_error'?'History storage unavailable.':d.expired?'The selected record expired from local history.':'';
+ updateMode();
+}
+async function load(){const id=++request;controller?.abort();controller=new AbortController();try{const q=new URLSearchParams({category:cat});if(!follow&&pin!=null)q.set('id',String(pin));const r=await fetch('/api/acars/reader?'+q,{cache:'no-store',signal:controller.signal});if(!r.ok)throw Error('Collector unavailable');const d=await r.json();if(id===request)render(d)}catch(e){if(id!==request||e.name==='AbortError')return;$('status').textContent='UNAVAILABLE';$('status').className='status bad';$('notice').textContent=e.message}}
+function latest(){scope=false;follow=cat==='complete';pin=null;load()}
+for(const k of categories)$(k).onclick=()=>{if(cat===k)return;cat=k;scope=false;follow=k==='complete';pin=null;current=null;lastRendered='';for(const n of categories)$(n).setAttribute('aria-pressed',String(n===cat));$('reader').replaceChildren(el('p','Loading…','empty'));$('older').disabled=$('newer').disabled=$('latest').disabled=true;updateMode();load()};
+$('older').onclick=()=>{if(nav.older!=null){follow=false;pin=nav.older;load()}};
+$('newer').onclick=()=>{if(nav.newer!=null){follow=false;pin=nav.newer;load()}};
+$('flights').onchange=()=>{const v=$('flights').value;if(!v){latest();return}scope=true;follow=false;pin=Number(v);load()};
+$('reports').onchange=()=>{const v=$('reports').value;if(!v)return;scope=true;follow=false;pin=Number(v);load()};
+$('latest').onclick=latest;$('pause').onclick=()=>follow?hold():latest();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+setInterval(()=>{if(!document.hidden)load()},5000);load();
+</script></body><script>
+;(()=>{if(window.parent===window)return;const origin=new URL(location.href);origin.port='8091';const routes={deck:[8091,'/'],adsb:[8094,'/'],acars:[8095,'/'],statistics:[8091,'/statistics'],setup:[8091,'/setup'],engineering:[8092,'/']};
+const nav=document.querySelector('.mainnav');if(!nav)return;
+for(const a of nav.querySelectorAll('a'))a.addEventListener('click',e=>{if(e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;const u=new URL(a.href);const view=Object.keys(routes).find(k=>u.hostname===location.hostname&&u.port===String(routes[k][0])&&u.pathname===routes[k][1]&&!u.search&&!u.hash);if(view){e.preventDefault();window.parent.postMessage({type:'airmon:navigate',view},origin.origin)}});
+})();</script></html>

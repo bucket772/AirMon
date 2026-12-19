@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+*.sqlite3*
+*.log
+*.bin
+*.bak
+*.tar.gz
+config.json
+config-backup*
+control-token
+hardware-names.json
+adsb-config.json
+adsb-*-budget.json
+rtl-serial-pending.json
+airmon-benchmarks/

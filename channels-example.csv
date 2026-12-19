@@ -1,0 +1,14 @@
+frequency_mhz,mode,label
+123.800,airband,PHL APP NE
+124.350,airband,PHL APP DEP
+124.600,airband,ACY APP DEP
+124.625,airband,ZNY CENTER
+125.325,airband,ZNY CENTER
+125.400,airband,PHL FINAL
+125.450,airband,ZDC WOODSTOWN
+130.025,acars,ACARS
+130.450,acars,ACARS
+131.125,acars,ACARS
+131.550,acars,ACARS
+131.725,acars,ACARS
+136.975,vdl2,VDL2
