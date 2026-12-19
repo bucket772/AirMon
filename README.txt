@@ -1,4 +1,4 @@
-AirMon 0.5.0 RC5 — fresh-install test candidate, NOT a public production release.
+AirMon 0.5.0 RC7 — fresh-install test candidate, NOT a public production release.
 
 Start here:
   64-bit Raspberry Pi OS/Debian or Ubuntu (aarch64 or x86_64), normal user,
@@ -6,8 +6,8 @@ Start here:
   is the development baseline. Clean installation and actual x86 hardware
   still need validation. No desktop or Docker required.
 
-  Extract this archive into ~/airmon-v050rc5 as your normal Linux user.
-  cd ~/airmon-v050rc5
+  Extract this archive into ~/airmon-v050rc7 as your normal Linux user.
+  cd ~/airmon-v050rc7
   mkdir -p ~/airmon-benchmarks
   bash -o pipefail -c 'bash install.sh 2>&1 | tee ~/airmon-benchmarks/install.log'
 
@@ -23,25 +23,34 @@ It does NOT stop other software, remove old AirMon versions, import old
 databases or copy credentials. Extract into its own directory. On a fresh
 Pi the wizard appears at http://PI-IP:8091/setup. To run at boot without
 logging in, sudo loginctl enable-linger "$(whoami)" (optional).
-The token is in ~/airmon-v050rc5/control-token. Keep it private.
+Control access (run in the actual AirMon installation directory):
+  python3 control_access.py token        # display your existing private token
+  python3 control_access.py status       # show current policy
+  python3 control_access.py trusted-lan  # optional, no token for routine changes
+  python3 control_access.py protected    # require token again
+Protected is the default. Trusted LAN allows any client on the supported
+private LAN to control routine settings; choose it only on an isolated
+network you trust. EEPROM serial operations still require the token.
+Refresh the browser after changing mode. No service restart is needed.
+Browser token verification is available on each control page. The token
+is remembered only for that browser tab and origin (port).
 Do not expose the web or UDP services directly to the Internet; use a
 trusted LAN or VPN. TLS and multi-user authentication are not implemented.
 
 Station setup:
-  1. Connect one or two SDRs. Refresh hardware, select unique serials.
-     Friendly names are editable without writing to SDR EEPROM.
-  2. Paste/import CSV: frequency_mhz,mode,label. See channels-example.csv.
-     airband = AM voice, acars = classic VHF ACARS. Select only what you need.
-  3. Preview to see assignments, center frequency, sample rate and limitations.
-     Apply starts affected receivers and checks live telemetry. If a start
-     fails, the prior config is restored and prior running changed receivers
-     are restarted on a best-effort basis. Confirm with Flight Deck/logs.
-     Airband verification compares serial, frequency, label and modulation;
-     ACARS verification checks increasing IQ sample count, not that a valid
-     message has arrived. ADS-B is disabled until configured in its page.
-  4. Flight Deck Audio On requires a browser interaction as before.
-     ACARS collector stays available even with no ACARS decoder assigned;
-     no RF is used by the collector itself. Data retention remains bounded.
+  1. Connect one or two SDRs. Open Setup > Receivers. Click Change on RX1
+     or RX2; select Voice, ACARS or Disabled, a physical radio, and a zone.
+     Apply verifies the selected receiver, leaving the other one running.
+  2. Create voice banks in Setup > Zone editor / CSV. The editor shows
+     current assignments for reference only. Edit, import or export banks,
+     then Save / Apply zones. Editing a running voice bank can restart its
+     receiver. Active ACARS banks are read-only until released in Setup.
+  3. For automatic allocation of custom lists, use Setup > Advanced
+     allocation tools; paste/import frequency_mhz,mode,label CSV and preview.
+     Apply verifies live telemetry; failures restore the previous configuration
+     and attempt to restart prior running receivers. ADS-B is optional.
+  4. Start Flight Deck Audio ON with a browser interaction. The ACARS collector
+     is available even without an assigned ACARS radio; retention is bounded.
 
 Supported RC matrix:
   RTL-SDR: voice OR classic ACARS, 2.4 MS/s default, maximum 12 frequencies
@@ -54,8 +63,11 @@ Supported RC matrix:
   two voice receivers only; Station Setup is preferred for other cases.
   More modes or channels outside one RF slice require a separate receiver.
   CPU/USB limits may prevent an otherwise valid plan; verify on hardware.
-  Older zone editor remains available for saving/reusing voice zones; inactive
-  or ACARS slots cannot be reassigned there. Use Station Setup to change roles.
+  Save voice zones in Setup > Zone editor / CSV. On the Flight Deck,
+  press Change on either receiver status card. Choose the decoder mode, available radio, and saved zone, then Apply. Standard ACARS is a built-in five-frequency bank. Incompatible
+  choices are disabled; only the selected receiver is retuned. The other
+  receiver and ACARS collection are unaffected. Use Station Setup to change
+  receiver roles. An unassigned or ACARS slot uses the same dialog. Selecting Disabled releases only that radio. Setup opens the same two receiver assignments and the same Change dialog. Automatic channel allocation remains available under Advanced allocation tools. Refresh hardware retains the draft receiver selections; Restore running configuration resets them.
 
 Duplicate RTL serials:
   Open Setup > Hardware. Unplug every other RTL, leave only the intended
@@ -78,7 +90,7 @@ Validation:
   RC4 (with serial backup fix) passed a fresh 64-bit Pi OS installation on
   a Raspberry Pi 3B+ Rev 1.3, zero-radio startup, hot-plug, voice+ACARS,
   actual RTL serial change, and reboot recovery with user lingering enabled.
-  RC5 adds installer consolidation and UI changes, and needs regression
+  RC7 consolidates direct receiver controls, optional control access and the read-only zone assignment display. It needs regression
   verification on the real Pi and browsers before a public stable release.
   24 simultaneous voice channels is an architectural ceiling, not a
   benchmarked Pi capacity. RSP1B voice plus RTL ACARS was tested separately.

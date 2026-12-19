@@ -1,4 +1,5 @@
 """AirMon ADS-B sources: local readsb and optional adsb.lol and ADS-B Exchange snapshots."""
+import control_access as access
 import json, math, os, ipaddress, threading, time, re, gzip
 from pathlib import Path
 from urllib.parse import urlsplit, quote
@@ -307,14 +308,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path=urlsplit(self.path).path
         if path in ('/','/settings'):self.send(200,(ROOT/'adsb.html').read_bytes(),'text/html; charset=utf-8')
+        elif path=='/api/access':self.send(200,access.status())
+        elif path=='/control-ui.js':self.send(200,(ROOT/'control-ui.js').read_bytes(),'application/javascript; charset=utf-8')
         elif path=='/api/adsb':self.send(200,snapshot())
         else:self.send(404,{'error':'Not found'})
     def do_POST(self):
         global CFG,REV,EXCHANGE_BLOCK_MEMORY
+        if self.path=='/api/access':access.verify_request(self);return
         if self.path not in ('/api/settings','/api/location','/api/feed-test'):self.send(404,{'error':'Not found'});return
         try:
-            from inventory import authorized
-            if not authorized(self.headers.get('X-AirMon-Token','')):self.send(403,{'error':'Invalid control token'});return
+            if not access.allowed(self):self.send(403,{'error':'Control access denied'});return
             n=int(self.headers.get('Content-Length','0'))
             if not 0<n<=4096 or self.headers.get_content_type()!='application/json':raise ValueError('Invalid settings request.')
             patch=json.loads(self.rfile.read(n))

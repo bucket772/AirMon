@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import control_access as access
 import asyncio, json, math, os, re, shutil, subprocess, threading, time, urllib.request
 from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -89,13 +90,15 @@ def collect():
         time.sleep(1)
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
+        if self.path=='/api/access':access.verify_request(self);return
         if self.path!='/api/control':self.send_error(404);return
         try:
-            if not authorized(self.headers.get('X-AirMon-Token','')):self.send_error(403);return
             if self.headers.get('Content-Type','').split(';')[0]!='application/json':self.send_error(415);return
             n=int(self.headers.get('Content-Length','0'))
             if not 0<n<=65536:self.send_error(413);return
-            result=action(json.loads(self.rfile.read(n)))
+            d=json.loads(self.rfile.read(n))
+            if not access.allowed(self,d.get('action') in ('rtl_serial_start','rtl_serial_finish')):self.json_reply({'error':'Control access denied'},403);return
+            result=action(d)
             self.json_reply(result)
         except Exception as e:self.json_reply({'error':str(e)},400)
     def json_reply(self,obj,code=200):
@@ -103,7 +106,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):self.reply(False)
     def do_HEAD(self):self.reply(True)
     def reply(self,head):
-        if self.path=='/api/config':data=json.dumps({'config':load(),'services':service_status()}).encode();typ='application/json'
+        if self.path=='/api/access':data=json.dumps(access.status()).encode();typ='application/json'
+        elif self.path=='/control-ui.js':data=(ROOT/'control-ui.js').read_bytes();typ='application/javascript; charset=utf-8'
+        elif self.path=='/api/config':data=json.dumps({'config':load(),'services':service_status()}).encode();typ='application/json'
         elif self.path=='/api/status':data=json.dumps(snapshot,allow_nan=False).encode();typ='application/json'
         elif self.path=='/':data=(ROOT/'index.html').read_bytes();typ='text/html; charset=utf-8'
         else:self.send_error(404);return

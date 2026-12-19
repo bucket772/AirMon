@@ -1,0 +1,17 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
+const setup=fs.readFileSync('setup_home.html','utf8'),deck=fs.readFileSync('deck.html','utf8');
+const dialog=s=>s.match(/<dialog id="zoneSwitchDialog"[\s\S]*?<\/dialog>/)[0];
+assert.equal(dialog(setup),dialog(deck),'Receiver dialogs must match');
+assert.match(setup,/<details class="advanced">[\s\S]*?href="\/station"/);
+const nodes=new Map(),events={},calls=[];
+const $=id=>{if(!nodes.has(id))nodes.set(id,{disabled:true,textContent:'',className:''});return nodes.get(id)};
+const script=setup.match(/<script>\s*\(\(\)=>\{const \$=id=>document.getElementById\(id\);let config=null;[\s\S]*?<\/script>/)[0].replace(/^<script>|<\/script>$/g,'');
+vm.runInNewContext(script,{document:{getElementById:$,addEventListener:(n,f)=>events[n]=f},window:{AirMonZones:{open:i=>calls.push(i)}},setTimeout:()=>{}});
+const cfg={receivers:{1:{mode:'off',serial:'',active:'Example'},2:{mode:'airband',serial:'B',active:'Airport'}}};
+events['airmon:receiver-config']({detail:cfg});
+assert.equal($('setupState1').textContent,'UNASSIGNED');assert.equal($('setupState2').textContent,'VOICE');
+assert.equal($('setupChange1').disabled,false);$('setupChange1').onclick();$('setupChange2').onclick();assert.deepEqual(calls,['1','2']);
+cfg.receivers[1]={mode:'acars',serial:'A',active:'Station RX1 acars'};
+events['airmon:receiver-config']({detail:cfg});
+assert.equal($('setupState1').textContent,'ACARS');assert.equal($('setupDetail1').textContent,'Station RX1 acars · A');assert.equal($('setupDetail2').textContent,'Airport · B');
+console.log('PASS: same dialog markup, direct setup buttons, live committed assignment updates, advanced planner separated');

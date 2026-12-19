@@ -1,6 +1,6 @@
 import copy,math,re,hmac,json,subprocess,threading,time,urllib.request
 from history import configuration_event
-from station import candidate
+from station import candidate, direct_candidate
 from inventory import scan
 import serial_setup
 from settings import ROOT,load,save,validate,channels,ports,IDS
@@ -46,7 +46,9 @@ def verify(c,i):
         except Exception:pass
         time.sleep(.25)
     raise RuntimeError(f'RX{i} did not report requested channels; check logs')
-def bank(c,i):return (c['receivers'][i],c['zones'][c['receivers'][i]['active']])
+def bank(c,i):
+    r=c['receivers'][i]
+    return ('off',) if r['mode']=='off' else (r,c['zones'][r['active']])
 def action(d):
     with LOCK:
         op=d.get('action');service=d.get('service')
@@ -54,12 +56,25 @@ def action(d):
         if op=='rtl_serial_finish':return serial_setup.finish(d,load,save,ctl,UNITS,wait_bridge,verify)
         if serial_setup.pending() and op not in ('logs','discover','station_plan'):
             raise ValueError('Finish the pending RTL serial operation in Hardware first.')
-        station_apply=op=='station_apply'
+        station_apply=op=='station_apply'; zone_save=op=='zone_settings'; direct_slot=None
+        if op=='receiver_assign':
+            old=load()
+            if d.get('expected')!=old:raise ValueError('Configuration changed; close and reopen receiver settings.')
+            direct_slot=d.get('receiver');c=direct_candidate(old,d,scan())
+            d={'action':'apply','config':c};op='apply'
         if op in ('station_apply','station_plan'):
             old=load();result,c=candidate(old,d)
             if op=='station_plan':return result
             if d.get('expected')!=old:raise ValueError('Configuration changed; reload and preview again.')
             if c is None:raise ValueError(' '.join(result['issues']))
+            d={'action':'apply','config':c};op='apply'
+        if op=='zone_select':
+            old=load();i=d.get('receiver');name=d.get('zone')
+            if d.get('expected')!=old:raise ValueError('Configuration changed; refresh Flight Deck and select again.')
+            if i not in IDS or old['receivers'][i]['mode']!='airband':raise ValueError('Select a configured voice receiver.')
+            if name not in old['zones']:raise ValueError('Unknown saved zone.')
+            if any(r['mode']=='acars' and r['active']==name for r in old['receivers'].values()) or re.match(r'^Station RX[12] acars(?: |$)',name):raise ValueError('This zone is reserved for ACARS.')
+            c=copy.deepcopy(old);c['receivers'][i]['active']=name;validate(c)
             d={'action':'apply','config':c};op='apply'
         if op=='zone_settings':
             old=load()
@@ -70,7 +85,7 @@ def action(d):
             if set(assignments)!=set(IDS):raise ValueError('Invalid receiver assignments')
             for i in IDS:
                 r=c['receivers'][i]
-                if r['mode']!='airband' and (assignments[i]!=r['active'] or c['zones'].get(r['active'])!=old['zones'][r['active']]):
+                if r['mode']=='acars' and (assignments[i]!=r['active'] or c['zones'].get(r['active'])!=old['zones'][r['active']]):
                     raise ValueError('RX'+i+' is not a voice receiver; use Station Setup to configure it.')
                 r['active']=assignments[i]
             validate(c)
@@ -109,18 +124,20 @@ def action(d):
             d={'action':'apply','config':c};op='apply'
         if op=='apply':
             old=load();c=validate(d['config'])
-            if not station_apply and any({k:r[k] for k in ('serial','mode','driver')}!={k:old['receivers'][i][k] for k in ('serial','mode','driver')} or (r['mode']!='airband' and bank(c,i)!=bank(old,i)) for i,r in c['receivers'].items()):
+            if not station_apply and direct_slot is None and any({k:r[k] for k in ('serial','mode','driver')}!={k:old['receivers'][i][k] for k in ('serial','mode','driver')} or (r['mode']!='airband' and bank(c,i)!=bank(old,i)) for i,r in c['receivers'].items()):
                 raise ValueError('Use Station Setup to assign physical receivers.')
-            devices=scan()
-            for i,r in c['receivers'].items():
-                if r['mode']!='off' and sum(x['serial']==r['serial'] for x in devices)!=1:raise ValueError('RX'+i+' missing or ambiguous hardware.')
             changed=[i for i in IDS if bank(old,i)!=bank(c,i)]
+            devices=scan() if not zone_save or changed else []
+            for i,r in c['receivers'].items():
+                if (not zone_save or i in changed) and (direct_slot is None or i==direct_slot) and r['mode']!='off' and sum(x['serial']==r['serial'] for x in devices)!=1:raise ValueError('RX'+i+' missing or ambiguous hardware.')
             running=[i for i in changed if ctl('is-active',UNITS['rx'+i],check=False)=='active']
             started=[]
             try:
                 for i in changed:ctl('stop',UNITS['rx'+i])
                 save(c);wait_bridge(c)
-                for i in set(running)|({i for i in IDS if c['receivers'][i]['mode']!='off' and ctl('is-active',UNITS['rx'+i],check=False)!='active'} if station_apply else set()):
+                targets=IDS if station_apply else (direct_slot,) if direct_slot is not None else ()
+                start_slots=set(running)|{i for i in targets if c['receivers'][i]['mode']!='off' and ctl('is-active',UNITS['rx'+i],check=False)!='active'}
+                for i in start_slots:
                     if c['receivers'][i]['mode']!='off':
                         started.append(i);ctl('start',UNITS['rx'+i]);verify(c,i)
             except Exception:

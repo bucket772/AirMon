@@ -1,3 +1,4 @@
+import control_access as access
 import asyncio,json,time,urllib.request,threading
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 from websockets.asyncio.server import serve
@@ -194,7 +195,9 @@ async def main():
         for t in transports:t.close()
 class Deck(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path=='/api/bridge':b=json.dumps({'config':applied,'ready':list(ready),'clients':[{'mode':'diagnostics' if sel is None else 'deck','subscribed':list(ready) if sel is None else [p for p,identity in sel.items() if ready.get(p)==identity]} for sel in list(clients.values())]}).encode();typ='application/json'
+        if self.path=='/api/access':access.reply(self,access.status());return
+        if self.path in ('/control-ui.js','/zone-switch.js'):b=(ROOT/self.path[1:]).read_bytes();typ='application/javascript; charset=utf-8'
+        elif self.path=='/api/bridge':b=json.dumps({'config':applied,'ready':list(ready),'clients':[{'mode':'diagnostics' if sel is None else 'deck','subscribed':list(ready) if sel is None else [p for p,identity in sel.items() if ready.get(p)==identity]} for sel in list(clients.values())]}).encode();typ='application/json'
         elif self.path=='/api/receiver-settings':b=json.dumps(load()).encode();typ='application/json'
         elif self.path=='/api/hardware':
             import serial_setup
@@ -214,13 +217,14 @@ class Deck(BaseHTTPRequestHandler):
         else:self.send_error(404);return
         self.send_response(200);self.send_header('Content-Type',typ);self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
     def do_POST(self):
-        if self.path in ('/api/receiver-settings','/api/zones','/api/station','/api/hardware/serial'):
+        if self.path=='/api/access':access.verify_request(self);return
+        if self.path in ('/api/receiver-settings','/api/zones','/api/station','/api/hardware/serial','/api/zone-select','/api/receiver-assign'):
             try:
-                token=self.headers.get('X-AirMon-Token','')
-                if not authorized(token):self.send_error(403);return
+                if not access.allowed(self,self.path=='/api/hardware/serial'):access.reply(self,{'error':'Control access denied; check token or local access mode.'},403);return
+                token=access.token()
                 n=int(self.headers.get('Content-Length','0'))
                 if not 0<n<=65536:self.send_error(400);return
-                d=json.loads(self.rfile.read(n));d['action']={'/api/zones':'zone_settings','/api/receiver-settings':'receiver_settings','/api/station':d.get('action'),'/api/hardware/serial':d.get('action')}[self.path]
+                d=json.loads(self.rfile.read(n));d['action']={'/api/zones':'zone_settings','/api/zone-select':'zone_select','/api/receiver-assign':'receiver_assign','/api/receiver-settings':'receiver_settings','/api/station':d.get('action'),'/api/hardware/serial':d.get('action')}[self.path]
                 if self.path=='/api/station' and d['action'] not in ('station_plan','station_apply'):raise ValueError('Invalid station action')
                 if self.path=='/api/hardware/serial' and d['action'] not in ('rtl_serial_start','rtl_serial_finish'):raise ValueError('Invalid serial action')
                 req=urllib.request.Request('http://127.0.0.1:8092/api/control',data=json.dumps(d).encode(),headers={'Content-Type':'application/json','X-AirMon-Token':token})
@@ -231,7 +235,7 @@ class Deck(BaseHTTPRequestHandler):
             self.send_response(code);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b);return
         if self.path!='/api/hardware/name':self.send_error(404);return
         try:
-            if not authorized(self.headers.get('X-AirMon-Token','')):self.send_error(403);return
+            if not access.allowed(self):access.reply(self,{'error':'Control access denied'},403);return
             n=int(self.headers.get('Content-Length','0'))
             if not 0<n<=2048:self.send_error(400);return
             d=json.loads(self.rfile.read(n));save_name(d['serial'],d['name'],load())

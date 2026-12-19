@@ -58,3 +58,42 @@ def candidate(old,request,devices=None):
             c['zones'][name]=zone
         c['receivers'][i]=dict(active=name,serial=a['receiver'],mode=a['mode'],driver=driver,sample_rate=a['sample_rate'],gain=38)
     return result,validate(c)
+
+# Direct single-slot assignment: no partitioning and no changes to the other slot.
+CLASSIC_ACARS = dict(center_mhz=130.875,modulation='am',squelch='off',
+                     channels=[dict(mhz=f,label='ACARS') for f in (130.025,130.450,131.125,131.550,131.725)])
+def acars_zone(c,name):
+    return bool(re.match(r'^Station RX[12] acars(?: |$)',name) or
+                any(r['mode']=='acars' and r['active']==name for r in c['receivers'].values()))
+def direct_candidate(old,d,devices=None):
+    i=d.get('receiver');mode=d.get('mode');serial=d.get('serial');name=d.get('zone')
+    if i not in ('1','2') or mode not in ('off','airband','acars'):
+        raise ValueError('Choose RX1 or RX2 and a supported decoder mode.')
+    c=copy.deepcopy(old);prior=old['receivers'][i]
+    if mode=='off':
+        c['receivers'][i]=dict(prior,serial='',mode='off')
+        return validate(c)
+    devices=scan() if devices is None else devices
+    if not isinstance(serial,str) or not serial:raise ValueError('Select a connected radio.')
+    if any(j!=i and r['mode']!='off' and r['serial']==serial for j,r in old['receivers'].items()):
+        raise ValueError('That radio is assigned to the other receiver. Disable that slot before moving its radio.')
+    options={r.identity:r for r in profiles(devices)}
+    if serial not in options or mode not in options[serial].modes:
+        raise ValueError('Selected radio is missing, ambiguous, or does not support this mode.')
+    driver='rtlsdr' if next(x for x in devices if x['serial']==serial)['type']=='RTL-SDR' else 'sdrplay'
+    if mode=='acars' and name=='':
+        name=next((k for k,v in c['zones'].items() if acars_zone(c,k) and v==CLASSIC_ACARS),None)
+        if name is None:
+            base='Station RX'+i+' acars';name=base;j=2
+            while name in c['zones']:name=base+' '+str(j);j+=1
+            if len(c['zones'])>=30:raise ValueError('Zone library full. Delete an unused bank in Zone Editor.')
+            c['zones'][name]=copy.deepcopy(CLASSIC_ACARS)
+    else:
+        if not isinstance(name,str) or name not in old['zones']:raise ValueError('Select a saved zone.')
+        if (mode=='acars')!=acars_zone(old,name):raise ValueError('Choose a saved zone for the selected mode.')
+    same=prior['serial']==serial and prior['mode']==mode and prior['driver']==driver
+    rate=prior['sample_rate'] if same else 2400000
+    gain=prior['gain'] if prior['serial']==serial and prior['driver']==driver else 38
+    c['receivers'][i]=dict(active=name,serial=serial,mode=mode,driver=driver,sample_rate=rate,gain=gain)
+    try:return validate(c)
+    except AssertionError as e:raise ValueError('Selected zone does not fit this receiver: '+str(e)) from None

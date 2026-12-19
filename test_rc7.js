@@ -1,0 +1,16 @@
+const assert=require('assert/strict'),fs=require('fs'),vm=require('vm');
+const s=fs.readFileSync('zones.html','utf8');
+assert.match(s,/Current receiver assignments/);
+assert.doesNotMatch(s,/Active voice zone assignments|sel.id='assign'/);
+assert.match(s,/href="\/setup">Change receiver or zone in Setup/);
+const source=s.slice(s.indexOf('function locked('),s.indexOf('function renderChannels('));
+const assignments={children:[],replaceChildren(){this.children=[]}};
+const context=vm.createContext({draft:{receivers:{1:{mode:'acars',active:'Data',serial:'A'},2:{mode:'off',active:'Example',serial:''}}},$:()=>assignments,el:(tag,text,parent)=>parent.children.push({tag,text})});
+vm.runInContext(source+'renderAssignments()',context);
+assert.deepEqual(assignments.children,[{tag:'p',text:'RX 1 — ACARS · Data · A'},{tag:'p',text:'RX 2 — Disabled / unassigned'}]);
+assert.equal(vm.runInContext("locked('Data')",context),true);
+assert.equal(vm.runInContext("locked('Example')",context),false);
+context.draft.receivers[2]={mode:'airband',active:'Airport',serial:'B'};
+vm.runInContext('renderAssignments()',context);
+assert.equal(assignments.children[1].text,'RX 2 — Voice · Airport · B');
+console.log('PASS: read-only zone assignment display, ACARS bank protection, disabled slots and voice status');

@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 [[ "$EUID" != 0 ]] || { echo 'Run as your normal Linux user, not root.'; exit 1; }
-[[ "$PWD" == "$HOME/airmon-v050rc5" ]] || { echo 'Extract into ~/airmon-v050rc5 first.'; exit 1; }
+[[ "$PWD" == "$HOME/airmon-v050rc7" ]] || { echo 'Extract into ~/airmon-v050rc7 first.'; exit 1; }
 [[ $(uname -m) =~ ^(aarch64|x86_64)$ ]] || { echo 'Use a 64-bit ARM or x86 Linux OS.'; exit 1; }
 command -v systemctl >/dev/null && systemctl --user show-environment >/dev/null
 [[ ! -e .installed ]] || { echo 'Already installed. Use systemctl --user to manage services.'; exit 1; }
@@ -68,17 +68,18 @@ if not Path('config.json').exists():
     save({'zones':{'Example airport':{'center_mhz':123.8,'modulation':'am','squelch':'off','channels':[{'mhz':123.8,'label':'Example voice channel'}]}},'receivers':{i:dict(active='Example airport',serial='',driver='rtlsdr',mode='off',gain=38,sample_rate=2400000) for i in ('1','2')}})
 load()
 if not Path('control-token').exists():Path('control-token').write_text(secrets.token_hex(16)+'\n')
+Path('control-token').chmod(0o600)
 PY
 mkdir -p "$HOME/.config/systemd/user"
 for spec in 'rx1 receiver.py 1' 'rx2 receiver.py 2' 'deck lab.py' 'engineering diagnostics.py' 'adsb adsb.py' 'acars acars.py'; do
  read -r name script arg <<< "$spec"
  cat > "$HOME/.config/systemd/user/airmon050-$name.service" <<UNIT
 [Unit]
-Description=AirMon 0.5.0 RC5 $name
+Description=AirMon 0.5.0 RC7 $name
 [Service]
 Type=simple
-WorkingDirectory=%h/airmon-v050rc5
-ExecStart=%h/airmon-v050rc5/.venv/bin/python %h/airmon-v050rc5/$script $arg
+WorkingDirectory=%h/airmon-v050rc7
+ExecStart=%h/airmon-v050rc7/.venv/bin/python %h/airmon-v050rc7/$script $arg
 Restart=on-failure
 RestartSec=5
 KillSignal=SIGINT
@@ -102,5 +103,6 @@ echo "Open Station Setup using a reachable address:"
 for addr in $(hostname -I); do
   if [[ "$addr" != *:* ]]; then echo "  http://$addr:8091/setup"; fi
 done
-echo 'To view your private control token: cat ~/airmon-v050rc5/control-token' 
+echo 'View token: python3 control_access.py token'
+echo 'Optional token-free mode on an isolated LAN: python3 control_access.py trusted-lan' 
 echo 'For startup without login: sudo loginctl enable-linger "$(whoami)"'

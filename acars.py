@@ -223,7 +223,7 @@ def query(params):
     last=session['last_message']
     status='storage_error' if session['collector_error'] else 'receiving' if last and time.time()-last<300 else 'listening'
     if demo:demo['display']=hints(demo);demo['has_raw']=False
-    return dict(format_version='0.5.0-rc5',status=status, retained=total[0], last_received=total[1], last_hour=recent,
+    return dict(format_version='0.5.0-rc7',status=status, retained=total[0], last_received=total[1], last_hour=recent,
                 counts=counts, session=session, test=demo, messages=messages,
                 next_before=messages[-1]['id'] if not minutes and len(rows)>limit else None,
                 active_truncated=bool(minutes and len(rows)>limit),
@@ -329,7 +329,7 @@ def reader_query(params):
         demo=TEST.copy() if TEST and time.time()-TEST['received']<600 else None
     last=session['last_message']
     status='storage_error' if session['collector_error'] else 'receiving' if last and time.time()-last<300 else 'listening'
-    return dict(version='0.5.0-rc5',category=category,counts=counts,message=message,latest_id=latest,
+    return dict(version='0.5.0-rc7',category=category,counts=counts,message=message,latest_id=latest,
                 older_id=older,newer_id=newer,newer_count=unread,expired=bool(pin and row is None),
                 status=status,last_received=last,test=demo is not None,flight_reports=flight_reports,recent_flights=recent_flights)
 
@@ -356,7 +356,7 @@ def collector_health():
         try:sizes[name]=Path(str(DB)+suffix).stat().st_size
         except OSError:sizes[name]=None
     with LOCK:session=SESSION.copy()
-    return dict(version='0.5.0-rc5', uptime_seconds=int(time.monotonic()-STARTED),
+    return dict(version='0.5.0-rc7', uptime_seconds=int(time.monotonic()-STARTED),
                 rss_kib=info.get('VmRSS'),anon_kib=info.get('RssAnon'),
                 threads=info.get('Threads'),fd_count=fd_count,db_handles=db_handles,
                 session=session,**sizes)
